@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: MIT
+//
+// Prisma schema for indexed name registry data.
+// Defaults to SQLite for local dev; switch `provider` to "postgresql"
+// for production.
+//
+// 인덱싱된 네임 레지스트리 데이터의 Prisma 스키마.
+// 로컬 개발 기본값은 SQLite. 운영에서는 `provider`를 "postgresql"로 변경.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Registered .dex name.
+/// 등록된 .dex 이름.
+model Name {
+  // The full canonical name including TLD, e.g. "alice.dex".
+  // 전체 이름(TLD 포함), 예: "alice.dex".
+  name        String   @id
+
+  // namehash(name) — 0x-prefixed bytes32.
+  node        String   @unique
+
+  // ERC-721 tokenId == uint256(keccak256(label)).
+  tokenId     String   @unique
+
+  owner       String
+  registeredAt DateTime
+  expiresAt    DateTime
+
+  // Block at which we last observed an update.
+  // 마지막으로 업데이트를 관측한 블록 번호.
+  lastBlock    BigInt
+
+  records      AddressRecord[]
+  transfers    Transfer[]
+}
+
+/// (coinType → address bytes) record from the resolver.
+/// 리졸버의 (coinType → 주소 바이트) 레코드.
+model AddressRecord {
+  id        Int      @id @default(autoincrement())
+  name      Name     @relation(fields: [nameId], references: [name], onDelete: Cascade)
+  nameId    String
+  coinType  String   // bigint as string for SQLite friendliness
+  addrBytes String   // 0x-prefixed hex
+  updatedAt DateTime @default(now())
+
+  @@unique([nameId, coinType])
+}
+
+/// ERC-721 transfer history for a name.
+/// ERC-721 양도 이력.
+model Transfer {
+  id        Int      @id @default(autoincrement())
+  name      Name     @relation(fields: [nameId], references: [name], onDelete: Cascade)
+  nameId    String
+  from      String
+  to        String
+  txHash    String
+  blockNumber BigInt
+  timestamp DateTime
+
+  @@index([from])
+  @@index([to])
+  @@index([blockNumber])
+}
+
+/// Indexer checkpoint: last block we've consumed events from.
+/// 인덱서 체크포인트: 이벤트를 마지막으로 소비한 블록.
+model IndexerCheckpoint {
+  id          Int      @id @default(1)
+  blockNumber BigInt
+  updatedAt   DateTime @default(now()) @updatedAt
+}

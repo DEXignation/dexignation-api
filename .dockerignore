@@ -1,0 +1,16 @@
+node_modules
+dist
+build
+coverage
+.git
+.github
+.env
+.env.*
+*.log
+*.md
+Dockerfile
+.dockerignore
+.vscode
+.idea
+prisma/dev.db
+prisma/dev.db-journal
